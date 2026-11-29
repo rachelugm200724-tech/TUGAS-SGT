@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS 3D Terintegrasi | Tile B3</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Widgets/widgets.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.123/Build/Cesium/Cesium.js"></script>
+
+  <style>
+    :root {
+      --ink: #0a0a0a;
+      --paper: #ffffff;
+      --muted: #6b6b6b;
+      --soft: #f4f4f2;
+      --panel-w: min(420px, 88vw);
+      --ui: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
+      --display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { font-family: var(--ui); background: var(--paper); color: var(--ink); overflow: hidden; }
+
+    #cesiumContainer { position: absolute; inset: 0; }
+    .cesium-viewer-bottom { display: none; }
+
+    /* ---------- Kolom kiri ---------- */
+    .left-col {
+      position: absolute; top: 16px; left: 16px; z-index: 10;
+      width: 250px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card { background: var(--paper); border: 1.5px solid var(--ink); }
+
+    .brand { padding: 12px 14px; }
+    .brand h1 {
+      font-weight: 700; font-size: 17px; line-height: 1.02;
+      text-transform: uppercase; letter-spacing: .2px;
+    }
+    .brand p { font-size: 11.5px; color: var(--muted); margin-top: 8px; line-height: 1.3; }
+
+    .layers { padding: 12px 14px 14px; }
+    .eyebrow {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+      padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1.5px solid var(--ink);
+    }
+    .layer-row { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; cursor: pointer; font-size: 13px; }
+    .layer-row input {
+      appearance: none; -webkit-appearance: none;
+      width: 14px; height: 14px; border: 1.5px solid var(--ink); background: var(--paper);
+      cursor: pointer; flex-shrink: 0; position: relative;
+    }
+    .layer-row input:checked { background: var(--ink); }
+    .layer-row input:checked::after {
+      content: ''; position: absolute; left: 3.5px; top: 0.5px; width: 3px; height: 7px;
+      border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+    }
+    .swatch { width: 10px; height: 10px; border: 1px solid var(--ink); flex-shrink: 0; margin-left: auto; }
+    .layer-row span.name { order: 0; }
+    .btn-link {
+      margin-top: 6px; background: none; border: none; border-bottom: 1.5px solid var(--ink);
+      font-family: var(--ui); font-size: 13px; font-weight: 400; color: var(--ink);
+      cursor: pointer; padding: 0 0 2px; display: inline-block;
+    }
+    .btn-link:hover { background: var(--ink); color: var(--paper); }
+
+    /* ---------- Legenda ---------- */
+    .legend { position: absolute; left: 16px; bottom: 30px; z-index: 10; padding: 10px 14px; font-size: 12px; }
+    .legend .eyebrow { margin-bottom: 8px; padding-bottom: 6px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .legend-item:last-child { margin-bottom: 0; }
+    .legend-color { width: 11px; height: 11px; border: 1px solid var(--ink); display: inline-block; }
+
+    #credits { position: absolute; left: 16px; bottom: 6px; z-index: 9; font-size: 9.5px; color: #555; max-width: 60vw; }
+    #credits a, #credits .cesium-credit-textContainer { color: #555 !important; }
+
+    /* ---------- Drawer kanan ---------- */
+    .drawer {
+      position: absolute; top: 0; right: 0; bottom: 0; z-index: 20;
+      width: var(--panel-w); background: var(--paper);
+      border-left: 1.5px solid var(--ink);
+      transform: translateX(100%); transition: transform .35s cubic-bezier(.2,.7,.2,1);
+      display: flex; flex-direction: column;
+    }
+    body.panel-open .drawer { transform: translateX(0); }
+
+    .drawer-scroll { overflow-y: auto; padding: 22px 22px 30px; flex: 1; }
+    .drawer-scroll::-webkit-scrollbar { width: 6px; }
+    .drawer-scroll::-webkit-scrollbar-thumb { background: var(--ink); }
+
+    .drawer h2 {
+      font-family: var(--display); font-weight: 500; font-size: 26px; line-height: 1.1;
+      letter-spacing: -.3px; margin-bottom: 4px;
+    }
+    .drawer .sub { font-size: 12.5px; color: var(--muted); margin-bottom: 18px; line-height: 1.35; }
+    .section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+      border-bottom: 1.5px solid var(--ink); padding-bottom: 6px; margin: 22px 0 12px;
+    }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; border-top: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink); }
+    .stat-card { padding: 12px; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+    .stat-card .lbl { font-size: 11.5px; color: var(--muted); line-height: 1.25; min-height: 29px; }
+    .stat-card .val { font-family: var(--display); font-size: 22px; line-height: 1.05; margin-top: 6px; letter-spacing: -.3px; }
+    .stat-card .val small { display: block; font-family: var(--ui); font-size: 11.5px; color: var(--muted); letter-spacing: 0; margin-top: 3px; }
+
+    .chart-wrap { height: 190px; border: 1.5px solid var(--ink); padding: 10px; }
+
+    .info-list p { font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
+    .info-list code { background: var(--soft); border: 1px solid #d8d8d4; padding: 1px 5px; font-size: 12px; font-family: 'Courier New', monospace; }
+
+    /* Tab buka/tutup: setengah elips hitam di tepi kanan */
+    .drawer-toggle {
+      position: absolute; top: 50%; right: 0; z-index: 25;
+      width: 38px; height: 190px; transform: translateY(-50%);
+      background: var(--ink); border: none; cursor: pointer;
+      border-radius: 100% 0 0 100% / 50% 0 0 50%;
+      display: flex; align-items: center; justify-content: center; padding-left: 6px;
+      transition: right .35s cubic-bezier(.2,.7,.2,1), width .2s;
+    }
+    .drawer-toggle:hover { width: 44px; }
+    body.panel-open .drawer-toggle { right: var(--panel-w); }
+    .burger { width: 16px; height: 12px; position: relative; }
+    .burger i { position: absolute; left: 0; width: 100%; height: 1.5px; background: #fff; transition: transform .3s, opacity .2s, top .3s; }
+    .burger i:nth-child(1) { top: 0; }
+    .burger i:nth-child(2) { top: 5px; }
+    .burger i:nth-child(3) { top: 10px; }
+    body.panel-open .burger i:nth-child(1) { top: 5px; transform: rotate(45deg); }
+    body.panel-open .burger i:nth-child(2) { opacity: 0; }
+    body.panel-open .burger i:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+
+    /* ---------- Kartu atribut ---------- */
+    .attr-float-card {
+      position: absolute; top: 16px; right: 56px; z-index: 15; width: 290px;
+      max-height: calc(100% - 32px); display: none; flex-direction: column;
+      background: var(--paper); border: 1.5px solid var(--ink); font-size: 12px;
+      transition: right .35s cubic-bezier(.2,.7,.2,1);
+    }
+    body.panel-open .attr-float-card { right: calc(var(--panel-w) + 56px); }
+    .attr-float-card.active { display: flex; }
+    .attr-topbar {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+      padding: 10px 12px; border-bottom: 1.5px solid var(--ink);
+    }
+    .attr-layer-tag { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); display: block; margin-bottom: 5px; }
+    .attr-badge { display: inline-block; padding: 2px 9px; font-size: 12px; font-weight: 700; color: #fff; text-transform: capitalize; border: 1px solid var(--ink); }
+    .btn-close-attr { background: none; border: 1.5px solid var(--ink); width: 22px; height: 22px; cursor: pointer; font-size: 11px; line-height: 1; }
+    .btn-close-attr:hover { background: var(--ink); color: #fff; }
+    .attr-body { padding: 12px; overflow-y: auto; }
+    .attr-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1.5px solid var(--ink); margin-bottom: 10px; }
+    .attr-kpi { padding: 7px 9px; }
+    .attr-kpi + .attr-kpi { border-left: 1.5px solid var(--ink); }
+    .attr-kpi span { display: block; font-size: 10.5px; color: var(--muted); }
+    .attr-kpi strong { font-family: var(--display); font-weight: 500; font-size: 15px; }
+    .attr-scroll { max-height: 190px; overflow-y: auto; border: 1px solid #cfcfca; }
+    .attr-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .attr-table th, .attr-table td { border-bottom: 1px solid #e4e4e0; padding: 4px 8px; text-align: left; vertical-align: top; word-break: break-word; }
+    .attr-table th { font-weight: 700; width: 44%; background: var(--soft); }
+
+    /* ---------- Basemap & pengukuran ---------- */
+    .basemap select {
+      width: 100%; font-family: var(--ui); font-size: 13px; color: var(--ink);
+      border: 1.5px solid var(--ink); background: var(--paper); padding: 6px 8px;
+      border-radius: 0; cursor: pointer;
+    }
+    .toolbar { position: absolute; top: 16px; left: 282px; z-index: 10; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .tools { display: flex; align-items: stretch; background: var(--paper); border: 1.5px solid var(--ink); }
+    .tools .tools-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+      padding: 0 12px; display: flex; align-items: center; border-right: 1.5px solid var(--ink);
+    }
+    .tool-btn {
+      font-family: var(--ui); font-size: 13px; padding: 8px 14px; border: none;
+      border-right: 1.5px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer;
+    }
+    .tool-btn:last-child { border-right: none; }
+    .tool-btn:hover { background: var(--soft); }
+    .tool-btn.active { background: var(--ink); color: var(--paper); }
+    .readout { display: none; padding: 8px 12px; font-size: 13px; line-height: 1.4; max-width: 440px; }
+    .readout.show { display: block; }
+    .readout .hint { color: var(--muted); }
+    body.measuring #cesiumContainer canvas { cursor: crosshair; }
+
+    @media (max-width: 950px) {
+      .toolbar { top: auto; bottom: 16px; left: 16px; }
+    }
+
+    @media (max-width: 950px) {
+      .left-col { width: 200px; }
+      .legend { display: none; }
+      .attr-float-card { right: 52px; width: 260px; top: auto; bottom: 30px; }
+      body.panel-open .attr-float-card { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+  <div id="credits"></div>
+
+  <!-- Kiri: judul + layer -->
+  <div class="left-col">
+    <div class="card brand">
+      <h1>Tugas Kelompok 10 /Sistem Geospasial Terintegrasi</h1>
+      <p>Tile B3 — klik poligon di peta untuk melihat atribut.</p>
+    </div>
+
+    <div class="card layers">
+      <div class="eyebrow">Layer</div>
+      <label class="layer-row"><input type="checkbox" id="chkPointCloud" checked /><span class="name">Point Cloud</span><span class="swatch" style="background:#f59e0b;"></span></label>
+      <label class="layer-row"><input type="checkbox" id="chkOrtho" checked /><span class="name">Orthophoto</span><span class="swatch" style="background:#38bdf8;"></span></label>
+      <label class="layer-row"><input type="checkbox" id="chkLandCover" checked /><span class="name">Land Cover</span><span class="swatch" style="background:#2E9E3E;"></span></label>
+      <label class="layer-row"><input type="checkbox" id="chkBuffer" checked /><span class="name">Buffer Bangunan (10 m)</span><span class="swatch" style="background:#f59e0b;"></span></label>
+      <label class="layer-row"><input type="checkbox" id="chkVegBuffer" checked /><span class="name">Vegetasi di Buffer</span><span class="swatch" style="background:#22c55e;"></span></label>
+      <label class="layer-row"><input type="checkbox" id="chkBangunan" checked /><span class="name">Bangunan</span><span class="swatch" style="background:#D64545;"></span></label>
+      <button type="button" class="btn-link" id="btnFocusArea">Zoom ke area →</button>
+    </div>
+
+    <div class="card layers basemap">
+      <div class="eyebrow">Basemap</div>
+      <select id="basemapSelect">
+        <optgroup label="Google (tidak resmi)">
+          <option value="gHybrid">Google Satelit + Label</option>
+          <option value="gSat">Google Satelit</option>
+          <option value="gRoad">Google Maps</option>
+          <option value="gTerrain">Google Terrain</option>
+        </optgroup>
+        <optgroup label="Satelit">
+          <option value="esri" selected>Esri World Imagery</option>
+        </optgroup>
+        <optgroup label="Peta">
+          <option value="osm">OpenStreetMap</option>
+          <option value="esriStreet">Esri Street Map</option>
+          <option value="topo">OpenTopoMap</option>
+          <option value="cartoLight">Carto Light</option>
+          <option value="cartoDark">Carto Dark</option>
+        </optgroup>
+        <option value="none">Tanpa basemap</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Toolbar pengukuran -->
+  <div class="toolbar">
+    <div class="tools">
+      <span class="tools-label">Ukur</span>
+      <button type="button" class="tool-btn" data-tool="distance">Jarak</button>
+      <button type="button" class="tool-btn" data-tool="area">Luas</button>
+      <button type="button" class="tool-btn" data-tool="height">Tinggi</button>
+      <button type="button" class="tool-btn" id="btnClearMeasure">Hapus</button>
+    </div>
+    <div class="card readout" id="measureReadout"></div>
+  </div>
+
+  <!-- Legenda -->
+  <div class="card legend">
+    <div class="eyebrow">Tutupan Lahan</div>
+    <div class="legend-item"><span class="legend-color" style="background:#2E9E3E;"></span>Vegetasi</div>
+    <div class="legend-item"><span class="legend-color" style="background:#B5835A;"></span>Tanah</div>
+    <div class="legend-item"><span class="legend-color" style="background:#3A7BD5;"></span>Air</div>
+    <div class="legend-item"><span class="legend-color" style="background:#8A8A8A;"></span>Perkerasan / Jalan</div>
+    <div class="legend-item"><span class="legend-color" style="background:#D64545;"></span>Bangunan</div>
+  </div>
+
+  <!-- Kartu atribut -->
+  <div class="attr-float-card" id="attrCard">
+    <div class="attr-topbar">
+      <div>
+        <span class="attr-layer-tag" id="attrLayerLabel">Land Cover</span>
+        <span class="attr-badge" id="attrBadge" style="background:#2E9E3E;">Vegetasi</span>
+      </div>
+      <button type="button" class="btn-close-attr" id="btnCloseAttr" title="Tutup">✕</button>
+    </div>
+    <div class="attr-body">
+      <div class="attr-kpi-grid">
+        <div class="attr-kpi"><span>Luas Segmen</span><strong id="attrLuas">-</strong></div>
+        <div class="attr-kpi"><span>% Bangunan</span><strong id="attrPct">-</strong></div>
+      </div>
+      <div class="attr-scroll"><table class="attr-table" id="attrTableBody"></table></div>
+    </div>
+  </div>
+
+  <!-- Tombol buka/tutup panel -->
+  <button type="button" class="drawer-toggle" id="drawerToggle" aria-label="Buka/tutup panel informasi" aria-expanded="true">
+    <span class="burger"><i></i><i></i><i></i></span>
+  </button>
+
+  <!-- Panel kanan -->
+  <aside class="drawer" id="drawer">
+    <div class="drawer-scroll">
+      <h2>Pemetaan Tutupan Lahan Tile B3</h2>
+      <p class="sub">Integrasi segmentasi orthophoto dan klasifikasi point cloud UAV dalam WebGIS 2D–3D.</p>
+
+      <div class="section-title">Analisis Tutupan Lahan &amp; Buffer 10 m</div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="lbl">Total segmen &amp; luas</div><div class="val">249.993 m²<small>4.675 segmen</small></div></div>
+        <div class="stat-card"><div class="lbl">Vegetasi dalam buffer 10 m</div><div class="val">34,4%<small>3.671,36 m²</small></div></div>
+        <div class="stat-card"><div class="lbl">Luas bangunan</div><div class="val">6.956,86 m²<small>128 segmen · 2,8%</small></div></div>
+        <div class="stat-card"><div class="lbl">Buffer ring (tanpa bangunan)</div><div class="val">10.674,21 m²</div></div>
+      </div>
+
+      <div class="section-title">Komposisi Luas</div>
+      <div class="chart-wrap"><canvas id="landCoverChart"></canvas></div>
+
+      <div class="section-title">Integrasi 2D–3D &amp; Atribut</div>
+      <div class="info-list">
+        <p><strong>Point Cloud 3D:</strong> <code>B3_classified_sub_lagi</code> (Cesium ion <code>6210796</code>)</p>
+        <p><strong>Orthophoto:</strong> <code>Ortho_B3</code> (Cesium ion <code>6217104</code>)</p>
+        <p><strong>Vektor overlay:</strong> <code>Land Cover.geojson</code>, <code>buffer_10m.geojson</code>, <code>vegetasi_buffer.geojson</code>, <code>bangunan.geojson</code>; atribut mengacu ke <code>Land Cover-Untuk Atribut Data.geojson</code>.</p>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI2NTMzZWViNS00ZTQ1LTQzN2EtOTEyMi1iZDE0ZDlmOWQ4NjgiLCJpZCI6NDAwNzA5LCJpYXQiOjE3NzMwNTIyNzd9.22KTqbL7TEhXZoCfIeitKeDKOCnR5Vv0ufdEFRvqzpY';
+
+    const viewer = new Cesium.Viewer('cesiumContainer', {
+      baseLayer: false,
+      animation: false,
+      timeline: false,
+      baseLayerPicker: false,
+      geocoder: false,
+      homeButton: false,
+      sceneModePicker: false,
+      navigationHelpButton: false,
+      fullscreenButton: false,
+      vrButton: false,
+      infoBox: false,
+      selectionIndicator: false,
+      creditContainer: document.getElementById('credits')
+    });
+
+    // Tampilan bersih sesuai tema (putih) + ringan
+    const scene = viewer.scene;
+    scene.backgroundColor = Cesium.Color.fromCssColorString('#f4f4f2');
+    scene.globe.baseColor = Cesium.Color.fromCssColorString('#f4f4f2');
+    scene.globe.showGroundAtmosphere = false;
+    scene.skyBox.show = false;
+    scene.skyAtmosphere.show = false;
+    scene.sun.show = false;
+    scene.moon.show = false;
+    scene.requestRenderMode = true;
+    scene.maximumRenderTimeChange = Infinity;
+    scene.postProcessStages.fxaa.enabled = false;
+    const requestRender = () => scene.requestRender();
+
+    let pointCloudTileset = null;
+    let orthoLayer3D = null;
+    let pLandCover = null, pBuffer = null, pVegBuffer = null, pBangunan = null;
+
+    /* ---------- Drawer buka/tutup ---------- */
+    const toggleBtn = document.getElementById('drawerToggle');
+    function setPanel(open) {
+      document.body.classList.toggle('panel-open', open);
+      toggleBtn.setAttribute('aria-expanded', String(open));
+    }
+    setPanel(window.innerWidth > 950);
+    toggleBtn.addEventListener('click', () => setPanel(!document.body.classList.contains('panel-open')));
+
+    /* ---------- Basemap ---------- */
+    const GOOGLE_CREDIT = '© Google';
+    const BASEMAPS = {
+      gHybrid:    { url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', max: 21, credit: GOOGLE_CREDIT },
+      gSat:       { url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', max: 21, credit: GOOGLE_CREDIT },
+      gRoad:      { url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', max: 21, credit: GOOGLE_CREDIT },
+      gTerrain:   { url: 'https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', max: 20, credit: GOOGLE_CREDIT },
+      esri:       { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', max: 19, credit: 'Esri, Maxar, Earthstar Geographics' },
+      esriStreet: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max: 19, credit: 'Esri' },
+      osm:        { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19, credit: '© OpenStreetMap contributors' },
+      topo:       { url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png', max: 17, credit: '© OpenStreetMap, SRTM | OpenTopoMap' },
+      cartoLight: { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', max: 20, credit: '© OpenStreetMap, © CARTO', subdomains: ['a', 'b', 'c', 'd'] },
+      cartoDark:  { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', max: 20, credit: '© OpenStreetMap, © CARTO', subdomains: ['a', 'b', 'c', 'd'] }
+    };
+    let baseLayerObj = null;
+    function setBasemap(key) {
+      if (baseLayerObj) {
+        viewer.imageryLayers.remove(baseLayerObj, true);
+        baseLayerObj = null;
+      }
+      const b = BASEMAPS[key];
+      if (b) {
+        const provider = new Cesium.UrlTemplateImageryProvider({
+          url: b.url,
+          maximumLevel: b.max,
+          credit: b.credit,
+          subdomains: b.subdomains || 'abc'
+        });
+        baseLayerObj = new Cesium.ImageryLayer(provider);
+        viewer.imageryLayers.add(baseLayerObj, 0); // selalu di bawah orthophoto
+      }
+      requestRender();
+    }
+    const basemapSelect = document.getElementById('basemapSelect');
+    basemapSelect.addEventListener('change', () => setBasemap(basemapSelect.value));
+    setBasemap(basemapSelect.value);
+
+    /* ---------- Indeks atribut ---------- */
+    const attrBySegId = new Map();
+    const attrByFid = new Map();
+    let sampleAttrKeys = [];
+    let attrDataLoaded = false;
+
+    function indexAttributeData(geojsonData) {
+      if (!geojsonData || !Array.isArray(geojsonData.features)) return;
+      for (const feat of geojsonData.features) {
+        const props = feat && feat.properties ? feat.properties : {};
+        if (sampleAttrKeys.length === 0 && Object.keys(props).length > 0) sampleAttrKeys = Object.keys(props);
+        const segId = props.seg_id ?? props.SEG_ID ?? props.Seg_ID ?? props.ID_Segment;
+        const fid = props.fid ?? props.FID ?? props.id ?? props.ID;
+        if (segId !== undefined && segId !== null && String(segId) !== '') attrBySegId.set(String(segId), props);
+        if (fid !== undefined && fid !== null && String(fid) !== '') attrByFid.set(String(fid), props);
+      }
+      attrDataLoaded = true;
+    }
+
+    function resolveAttributeProps(rawProps) {
+      const p = rawProps || {};
+      const segId = p.seg_id ?? p.SEG_ID ?? p.Seg_ID ?? p.ID_Segment;
+      const fid = p.fid ?? p.FID ?? p.id ?? p.ID;
+      if (segId !== undefined && segId !== null && attrBySegId.has(String(segId))) return attrBySegId.get(String(segId));
+      if (fid !== undefined && fid !== null && attrByFid.has(String(fid))) return attrByFid.get(String(fid));
+      if (attrDataLoaded && sampleAttrKeys.length > 0) {
+        const mapped = {};
+        for (const k of sampleAttrKeys) mapped[k] = p[k] ?? '-';
+        return mapped;
+      }
+      return p;
+    }
+
+    function getKelas(props) {
+      return props.Kelas_Final ?? props.Kelas_Fina ?? props.Kelasss ?? props.Kelas ?? props.kelas ?? 'Tidak diketahui';
+    }
+
+    function getHexColor(kelasVal) {
+      const k = String(kelasVal || '').toLowerCase().trim();
+      if (k.includes('veg')) return '#2E9E3E';
+      if (k.includes('tanah')) return '#B5835A';
+      if (k.includes('air')) return '#3A7BD5';
+      if (k.includes('perkeras') || k.includes('jalan')) return '#8A8A8A';
+      if (k.includes('bangun')) return '#D64545';
+      return '#A855F7';
+    }
+
+    /* ---------- Loader vektor: 1 GroundPrimitive batched per layer ---------- */
+    function polyHierarchy(poly) {
+      const toC = r => Cesium.Cartesian3.fromDegreesArray(r.flatMap(c => [c[0], c[1]]));
+      return new Cesium.PolygonHierarchy(toC(poly[0]), poly.slice(1).map(h => new Cesium.PolygonHierarchy(toC(h))));
+    }
+
+    async function loadBatched(path, colorFn, alpha, title) {
+      try {
+        const res = await fetch(path);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const instances = [];
+        for (const f of json.features) {
+          const g = f.geometry;
+          if (!g) continue;
+          const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+          const props = f.properties || {};
+          const color = Cesium.Color.fromCssColorString(colorFn(props)).withAlpha(alpha);
+          for (const p of polys) {
+            instances.push(new Cesium.GeometryInstance({
+              geometry: new Cesium.PolygonGeometry({ polygonHierarchy: polyHierarchy(p) }),
+              attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(color) },
+              id: { layer: title, props }
+            }));
+          }
+        }
+        const prim = new Cesium.GroundPrimitive({
+          geometryInstances: instances,
+          classificationType: Cesium.ClassificationType.TERRAIN,
+          asynchronous: true
+        });
+        scene.primitives.add(prim);
+        return prim;
+      } catch (e) {
+        console.warn('Gagal memuat', path, e);
+        return null;
+      }
+    }
+
+    function renderUntilReady() {
+      const timer = setInterval(() => {
+        requestRender();
+        const all = [pLandCover, pBuffer, pVegBuffer, pBangunan].filter(Boolean);
+        if (all.every(p => p.ready)) { clearInterval(timer); requestRender(); }
+      }, 250);
+    }
+
+    async function initScene() {
+      try {
+        orthoLayer3D = await Cesium.ImageryLayer.fromProviderAsync(Cesium.IonImageryProvider.fromAssetId(6217104));
+        viewer.imageryLayers.add(orthoLayer3D);
+      } catch (err) { console.warn('Gagal memuat Ortho_B3 (6217104):', err); }
+
+      try {
+        pointCloudTileset = await Cesium.Cesium3DTileset.fromIonAssetId(6210796);
+        pointCloudTileset.pointCloudShading = new Cesium.PointCloudShading({
+          attenuation: true,
+          maximumAttenuation: 4
+        });
+        scene.primitives.add(pointCloudTileset);
+      } catch (err) { console.warn('Gagal memuat Point Cloud (6210796):', err); }
+
+      focusOverlayArea();
+
+      try {
+        const res = await fetch('./Land Cover-Untuk Atribut Data.geojson');
+        if (res.ok) indexAttributeData(await res.json());
+      } catch (err) { console.warn('Gagal memuat atribut:', err); }
+
+      [pLandCover, pBuffer, pVegBuffer, pBangunan] = await Promise.all([
+        loadBatched('./Land Cover.geojson', p => getHexColor(getKelas(p)), 0.45, 'Land Cover'),
+        loadBatched('./buffer_10m.geojson', () => '#f59e0b', 0.30, 'Buffer Bangunan (10 m)'),
+        loadBatched('./vegetasi_buffer.geojson', () => '#22c55e', 0.60, 'Vegetasi di Buffer'),
+        loadBatched('./bangunan.geojson', () => '#D64545', 0.70, 'Bangunan')
+      ]);
+
+      if (pLandCover) pLandCover.show = document.getElementById('chkLandCover').checked;
+      if (pBuffer) pBuffer.show = document.getElementById('chkBuffer').checked;
+      if (pVegBuffer) pVegBuffer.show = document.getElementById('chkVegBuffer').checked;
+      if (pBangunan) pBangunan.show = document.getElementById('chkBangunan').checked;
+      renderUntilReady();
+    }
+
+    function focusOverlayArea() {
+      if (pointCloudTileset) viewer.zoomTo(pointCloudTileset);
+      else if (orthoLayer3D) viewer.flyTo(orthoLayer3D);
+      requestRender();
+    }
+
+    initScene();
+
+    /* ---------- Klik vektor -> atribut ---------- */
+    const attrCard = document.getElementById('attrCard');
+    const attrLayerLabel = document.getElementById('attrLayerLabel');
+    const attrBadge = document.getElementById('attrBadge');
+    const attrLuas = document.getElementById('attrLuas');
+    const attrPct = document.getElementById('attrPct');
+    const attrTableBody = document.getElementById('attrTableBody');
+
+    const pickHandler = new Cesium.ScreenSpaceEventHandler(scene.canvas);
+    pickHandler.setInputAction((movement) => {
+      const picked = scene.pick(movement.position);
+      if (activeTool) return;
+      if (!picked || !picked.id || !picked.id.layer) return;
+
+      const resolved = resolveAttributeProps(picked.id.props);
+      const kelas = getKelas(resolved);
+
+      const rawLuas = resolved.Luas ?? resolved.Luas_Lagi;
+      const luasText = typeof rawLuas === 'number' && !Number.isNaN(rawLuas)
+        ? `${rawLuas.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²`
+        : (rawLuas ?? '-');
+
+      const rawPct = resolved['Percentage of Building'] ?? resolved.pct_bangun;
+      const pctText = typeof rawPct === 'number' && !Number.isNaN(rawPct)
+        ? `${rawPct.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`
+        : (rawPct ?? '-');
+
+      attrLayerLabel.textContent = picked.id.layer;
+      attrBadge.textContent = kelas;
+      attrBadge.style.background = getHexColor(kelas);
+      attrLuas.textContent = luasText;
+      attrPct.textContent = pctText;
+
+      let rowsHtml = '';
+      for (const [k, v] of Object.entries(resolved)) {
+        if (v === null || v === undefined || v === '') continue;
+        let valDisplay = v;
+        if (typeof v === 'number' && !Number.isInteger(v)) valDisplay = Number(v.toFixed(3)).toLocaleString('id-ID');
+        else if (typeof v === 'number') valDisplay = v.toLocaleString('id-ID');
+        rowsHtml += `<tr><th>${k.replace(/_/g, ' ')}</th><td>${valDisplay}</td></tr>`;
+      }
+      attrTableBody.innerHTML = rowsHtml || '<tr><td colspan="2">Tidak ada atribut</td></tr>';
+      attrCard.classList.add('active');
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    document.getElementById('btnCloseAttr').addEventListener('click', () => attrCard.classList.remove('active'));
+
+    /* ---------- Toggle layer ---------- */
+    const bindToggle = (id, getTarget) => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        const t = getTarget();
+        if (t) t.show = e.target.checked;
+        requestRender();
+      });
+    };
+    bindToggle('chkPointCloud', () => pointCloudTileset);
+    bindToggle('chkOrtho', () => orthoLayer3D);
+    bindToggle('chkLandCover', () => pLandCover);
+    bindToggle('chkBuffer', () => pBuffer);
+    bindToggle('chkVegBuffer', () => pVegBuffer);
+    bindToggle('chkBangunan', () => pBangunan);
+    document.getElementById('btnFocusArea').addEventListener('click', focusOverlayArea);
+
+    /* ---------- Pengukuran: jarak, luas, tinggi ---------- */
+    let activeTool = null;
+    let activeM = null;
+    const mInk = Cesium.Color.fromCssColorString('#0a0a0a');
+    const readout = document.getElementById('measureReadout');
+    const fmtNum = (n, d = 2) => n.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const fmtLen = (m) => m >= 1000 ? `${fmtNum(m / 1000, 3)} km` : `${fmtNum(m)} m`;
+    const fmtArea = (a) => a >= 10000 ? `${fmtNum(a)} m² (${fmtNum(a / 10000, 3)} ha)` : `${fmtNum(a)} m²`;
+    const MIN_PTS = { distance: 2, area: 3, height: 2 };
+    const HINTS = {
+      distance: 'Klik titik-titik di peta. Klik kanan untuk selesai.',
+      area: 'Klik minimal 3 titik untuk membentuk poligon. Klik kanan untuk selesai.',
+      height: 'Klik titik bawah, lalu titik atas (mis. dasar dan atap bangunan di point cloud).'
+    };
+
+    function pickPoint(pos) {
+      let c;
+      if (scene.pickPositionSupported) c = scene.pickPosition(pos);
+      if (!Cesium.defined(c)) c = viewer.camera.pickEllipsoid(pos, scene.globe.ellipsoid);
+      return c ? Cesium.Cartesian3.clone(c) : undefined;
+    }
+
+    function len3D(pts) {
+      let s = 0;
+      for (let i = 1; i < pts.length; i++) s += Cesium.Cartesian3.distance(pts[i - 1], pts[i]);
+      return s;
+    }
+    function lenHoriz(pts) {
+      let s = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const a = Cesium.Cartographic.fromCartesian(pts[i - 1]);
+        const b = Cesium.Cartographic.fromCartesian(pts[i]);
+        const d = new Cesium.EllipsoidGeodesic(a, b).surfaceDistance;
+        if (Number.isFinite(d)) s += d;
+      }
+      return s;
+    }
+    function areaM2(pts) {
+      const inv = Cesium.Matrix4.inverse(Cesium.Transforms.eastNorthUpToFixedFrame(pts[0]), new Cesium.Matrix4());
+      const xy = pts.map(p => {
+        const l = Cesium.Matrix4.multiplyByPoint(inv, p, new Cesium.Cartesian3());
+        return [l.x, l.y];
+      });
+      let s = 0;
+      for (let i = 0; i < xy.length; i++) {
+        const j = (i + 1) % xy.length;
+        s += xy[i][0] * xy[j][1] - xy[j][0] * xy[i][1];
+      }
+      return Math.abs(s) / 2;
+    }
+    function heightDiff(pts) {
+      const a = Cesium.Cartographic.fromCartesian(pts[0]);
+      const b = Cesium.Cartographic.fromCartesian(pts[pts.length - 1]);
+      return Math.abs(b.height - a.height);
+    }
+
+    function summarize(type, pts) {
+      if (pts.length < MIN_PTS[type]) return null;
+      if (type === 'distance') {
+        return `<b>Jarak 3D</b> ${fmtLen(len3D(pts))} &nbsp;·&nbsp; <b>Horizontal</b> ${fmtLen(lenHoriz(pts))}`;
+      }
+      if (type === 'area') {
+        const closed = [...pts, pts[0]];
+        return `<b>Luas</b> ${fmtArea(areaM2(pts))} &nbsp;·&nbsp; <b>Keliling</b> ${fmtLen(len3D(closed))}`;
+      }
+      const dh = heightDiff(pts);
+      return `<b>Beda tinggi</b> ${fmtLen(dh)} &nbsp;·&nbsp; <b>Jarak 3D</b> ${fmtLen(len3D(pts))} &nbsp;·&nbsp; <b>Horizontal</b> ${fmtLen(lenHoriz(pts))}`;
+    }
+
+    function showReadout(html, isHint) {
+      readout.innerHTML = isHint ? `<span class="hint">${html}</span>` : html;
+      readout.classList.add('show');
+    }
+
+    function livePoints(m) {
+      return m.temp && !m.done ? [...m.pts, m.temp] : [...m.pts];
+    }
+
+    function startMeasure(type) {
+      const m = { type, pts: [], temp: null, done: false, ents: [] };
+      m.ents.push(viewer.entities.add({
+        polyline: {
+          positions: new Cesium.CallbackProperty(() => {
+            const arr = livePoints(m);
+            if (m.type === 'area' && arr.length > 2) arr.push(arr[0]);
+            return arr;
+          }, false),
+          width: 2.5,
+          material: mInk,
+          depthFailMaterial: mInk,
+          arcType: Cesium.ArcType.NONE
+        }
+      }));
+      return m;
+    }
+
+    function addDot(m, p) {
+      m.ents.push(viewer.entities.add({
+        position: p,
+        point: {
+          pixelSize: 8,
+          color: Cesium.Color.WHITE,
+          outlineColor: mInk,
+          outlineWidth: 2,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY
+        }
+      }));
+    }
+
+    function addPoly(m) {
+      m.ents.push(viewer.entities.add({
+        polygon: {
+          hierarchy: new Cesium.CallbackProperty(() => new Cesium.PolygonHierarchy(livePoints(m)), false),
+          perPositionHeight: true,
+          material: Cesium.Color.WHITE.withAlpha(0.3)
+        }
+      }));
+    }
+
+    function addLabel(m, pos, text) {
+      m.ents.push(viewer.entities.add({
+        position: pos,
+        label: {
+          text,
+          font: '600 14px "Roboto Condensed", Arial, sans-serif',
+          fillColor: mInk,
+          showBackground: true,
+          backgroundColor: Cesium.Color.WHITE,
+          backgroundPadding: new Cesium.Cartesian2(7, 4),
+          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+          pixelOffset: new Cesium.Cartesian2(0, -14),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY
+        }
+      }));
+    }
+
+    function finishMeasure(m) {
+      if (!m || m.done || m.pts.length < MIN_PTS[m.type]) return;
+      m.temp = null;
+      m.done = true;
+      const pts = m.pts;
+      if (m.type === 'distance') {
+        addLabel(m, pts[pts.length - 1], fmtLen(len3D(pts)));
+      } else if (m.type === 'area') {
+        const c = pts.reduce((acc, p) => Cesium.Cartesian3.add(acc, p, new Cesium.Cartesian3()), new Cesium.Cartesian3());
+        Cesium.Cartesian3.divideByScalar(c, pts.length, c);
+        addLabel(m, c, `${fmtNum(areaM2(pts))} m²`);
+      } else {
+        addLabel(m, Cesium.Cartesian3.midpoint(pts[0], pts[pts.length - 1], new Cesium.Cartesian3()), `Δ ${fmtLen(heightDiff(pts))}`);
+      }
+      showReadout(summarize(m.type, pts));
+      requestRender();
+    }
+
+    function cancelActive() {
+      if (activeM && !activeM.done) {
+        activeM.ents.forEach(e => viewer.entities.remove(e));
+        activeM = null;
+      }
+    }
+
+    function setTool(tool) {
+      cancelActive();
+      activeTool = (activeTool === tool) ? null : tool;
+      activeM = null;
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
+        b.classList.toggle('active', b.dataset.tool === activeTool);
+      });
+      document.body.classList.toggle('measuring', !!activeTool);
+      if (activeTool) {
+        attrCard.classList.remove('active');
+        showReadout(HINTS[activeTool], true);
+      } else {
+        readout.classList.remove('show');
+      }
+      requestRender();
+    }
+
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
+      b.addEventListener('click', () => setTool(b.dataset.tool));
+    });
+    document.getElementById('btnClearMeasure').addEventListener('click', () => {
+      viewer.entities.removeAll();
+      activeM = null;
+      if (activeTool) showReadout(HINTS[activeTool], true); else readout.classList.remove('show');
+      requestRender();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { cancelActive(); if (activeTool) showReadout(HINTS[activeTool], true); requestRender(); }
+    });
+
+    const measureHandler = new Cesium.ScreenSpaceEventHandler(scene.canvas);
+    measureHandler.setInputAction((click) => {
+      if (!activeTool) return;
+      const p = pickPoint(click.position);
+      if (!p) return;
+      if (!activeM || activeM.done) activeM = startMeasure(activeTool);
+      const m = activeM;
+      const last = m.pts[m.pts.length - 1];
+      if (last && Cesium.Cartesian3.distance(last, p) < 0.05) return; // abaikan klik ganda
+      m.pts.push(p);
+      addDot(m, p);
+      if (m.type === 'area' && m.pts.length === 3) addPoly(m);
+      if (m.type === 'height' && m.pts.length === MIN_PTS.height) {
+        finishMeasure(m);
+      } else {
+        showReadout(summarize(m.type, m.pts) || HINTS[m.type], !summarize(m.type, m.pts));
+      }
+      requestRender();
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    let lastMove = 0;
+    measureHandler.setInputAction((move) => {
+      if (!activeTool || !activeM || activeM.done) return;
+      const now = performance.now();
+      if (now - lastMove < 60) return; // throttle, pickPosition lumayan berat
+      lastMove = now;
+      const p = pickPoint(move.endPosition);
+      if (p) {
+        activeM.temp = p;
+        const s = summarize(activeM.type, livePoints(activeM));
+        if (s) showReadout(s);
+      }
+      requestRender();
+    }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+
+    measureHandler.setInputAction(() => {
+      if (activeTool && activeM) finishMeasure(activeM);
+    }, Cesium.ScreenSpaceEventType.RIGHT_CLICK);
+
+    /* ---------- Grafik ---------- */
+    Chart.defaults.font.family = "'Roboto Condensed', Arial, sans-serif";
+    Chart.defaults.color = '#0a0a0a';
+    new Chart(document.getElementById('landCoverChart').getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Vegetasi 43,4%', 'Tanah 25,5%', 'Jalan 20,0%', 'Air 8,5%', 'Bangunan 2,8%'],
+        datasets: [{
+          label: 'Luas (m²)',
+          data: [108330, 63699, 49863, 21144, 6957],
+          backgroundColor: ['#2E9E3E', '#B5835A', '#8A8A8A', '#3A7BD5', '#D64545'],
+          borderColor: '#0a0a0a',
+          borderWidth: 1.5,
+          borderRadius: 0
+        }]
+      },
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, border: { color: '#0a0a0a', width: 1.5 }, ticks: { font: { size: 10 } } },
+          y: { grid: { color: '#e4e4e0' }, border: { display: false }, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

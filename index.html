@@ -1,0 +1,127 @@
+<!-- =====================================================================
+  CARA PAKAI (2 tempel di index.html peta Cesium kamu)
+  1. Tempel BLOK 1 (CSS) tepat sebelum  </style>
+  2. Tempel BLOK 2 (HTML + JS) tepat setelah  <body>
+  Selesai. Buka index.html: intro muncul dulu, klik "Masuk ke peta" -> peta langsung terbuka.
+====================================================================== -->
+
+
+<!-- ============================ BLOK 1: CSS ============================ -->
+<style>
+#introRoot{--t:env(safe-area-inset-top,0px);--pw:min(420px,92vw)}
+#introRoot.hide{display:none}
+#intro{position:fixed;inset:0;z-index:1000;background:#fff;color:#0a0a0a;font:15px/1.4 "Roboto Condensed",sans-serif;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(var(--t) + 120px) 80px 32px 24px;overflow-y:auto}
+#intro .hero{margin:auto 0;display:flex;flex-direction:column;align-items:center;width:100%;max-width:860px}
+#intro .logo{position:absolute;left:28px;top:calc(var(--t) + 24px);font:400 19px/.92 "Bebas Neue",sans-serif;text-align:left;letter-spacing:.03em}
+#intro .tag{position:absolute;right:84px;top:calc(var(--t) + 28px);font-size:12px}
+#intro .hero svg{width:min(230px,46vw);height:auto}
+#intro h1{font:400 clamp(22px,3.2vw,36px)/1.2 Fraunces,Georgia,serif;margin:18px 0 0;text-wrap:balance}
+#introEnter{margin-top:22px;display:inline-block;color:#0a0a0a;text-decoration:none;border-bottom:1px solid #0a0a0a;padding:0 0 2px;cursor:pointer}
+#intro .team{margin-top:26px;text-align:left;width:min(540px,100%);border-top:1px solid #0a0a0a;padding-top:12px;font-size:14px}
+#intro .team h2{font:400 22px/1 "Bebas Neue",sans-serif;letter-spacing:.05em;margin:0 0 8px}
+#intro .m{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 18px;padding:2px 0}
+#intro .m b{font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+#intro .dsn{margin:12px 0 0;font-size:13px}
+
+#introTab{position:fixed;right:0;top:50%;transform:translateY(-50%);width:58px;height:440px;max-height:70vh;background:#0a0a0a;color:#fff;border:0;border-radius:100% 0 0 100%/50% 0 0 50%;z-index:1030;cursor:pointer;display:flex;align-items:center;justify-content:flex-end;padding-right:12px;transition:right .35s cubic-bezier(.2,.7,.2,1)}
+#introTab .q,#introTab .x{font:500 32px/1 Fraunces,Georgia,serif}
+#introTab .x{display:none;font-size:26px}
+#introRoot.tut #introTab{right:var(--pw)}
+#introRoot.tut #introTab .q{display:none}#introRoot.tut #introTab .x{display:block}
+
+#introTut{position:fixed;top:0;right:0;bottom:0;width:var(--pw);background:#fff;color:#0a0a0a;border-left:1.5px solid #0a0a0a;z-index:1020;transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.7,.2,1);display:flex;flex-direction:column;font-family:"Roboto Condensed",sans-serif}
+#introRoot.tut #introTut{transform:none}
+#introTut .scroll{overflow-y:auto;padding:calc(var(--t) + 24px) 22px 32px;flex:1}
+#introTut h2{font:500 28px/1.1 Fraunces,Georgia,serif;letter-spacing:-.3px;margin:0 0 4px}
+#introTut .sub{font-size:13px;color:#6b6b6b;margin:0 0 6px;line-height:1.35}
+#introTut ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+#introTut ol.steps>li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:0 10px;padding:14px 0;border-top:1.5px solid #0a0a0a;margin-top:14px}
+#introTut ol.steps>li::before{content:counter(s);font:400 34px/.9 "Bebas Neue",sans-serif}
+#introTut h3{font:700 14px/1.2 "Roboto Condensed",sans-serif;margin:2px 0 5px}
+#introTut p,#introTut li li{font-size:13px;line-height:1.45;margin:0 0 5px}
+#introTut ul{margin:4px 0 0;padding:0;list-style:none}
+#introTut li li{padding-left:12px;position:relative}
+#introTut li li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:1.5px;background:#0a0a0a}
+#introTut .sw{display:inline-block;width:10px;height:10px;border:1px solid #0a0a0a;margin-right:4px;vertical-align:-1px}
+#introTut kbd{font:12px "Roboto Condensed",sans-serif;border:1px solid #0a0a0a;padding:0 4px}
+#introTut .note{border:1.5px solid #0a0a0a;padding:10px 12px;font-size:12.5px;margin-top:18px;line-height:1.4}
+.brand{cursor:pointer}
+@media(max-width:700px){#intro .tag{display:none}#intro{padding:calc(var(--t) + 120px) 70px 28px 16px}}
+</style>
+
+
+<!-- ======================= BLOK 2: HTML + JS (setelah <body>) ======================= -->
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+<div id="introRoot">
+<section id="intro">
+<div class="logo">TUGAS<br>KELOMPOK 10<br>/SISTEM<br>GEOSPASIAL<br>TERINTEGRASI</div>
+<div class="tag">128 segmen bangunan</div>
+<div class="hero">
+<svg viewBox="0 0 320 230" fill="#fff" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M160 72 L98 214 M160 72 L222 214" fill="none" stroke-dasharray="2 9"/><path d="M20 214 H300" fill="none"/><rect x="100" y="150" width="120" height="64"/><path d="M100 150 L110 136 H210 L220 150"/><rect x="116" y="164" width="18" height="16"/><rect x="186" y="164" width="18" height="16"/><rect x="148" y="188" width="24" height="26"/><path d="M272 214 V176" fill="none"/><circle cx="272" cy="156" r="20"/><circle cx="256" cy="170" r="13"/><circle cx="288" cy="170" r="13"/><path d="M132 44 L98 30 M188 44 L222 30" fill="none"/><ellipse cx="94" cy="26" rx="30" ry="5"/><ellipse cx="226" cy="26" rx="30" ry="5"/><rect x="132" y="36" width="56" height="22" rx="11"/><circle cx="160" cy="64" r="7"/></svg>
+<h1>Pemetaan Tutupan Lahan Tile B3 Berbasis Integrasi Segmentasi Orthophoto dan Klasifikasi Point Cloud UAV dalam WebGIS 2D-3D</h1>
+<a id="introEnter" href="#peta">Masuk ke peta →</a>
+<div class="team">
+<h2>Kelompok 10</h2>
+<div class="m"><span>Rachel Mirenda Papua Pasaribu</span><b>22/503432/TK/55006</b></div>
+<div class="m"><span>Devrisa Harsika Rafi</span><b>23/512773/TK/56353</b></div>
+<div class="m"><span>Malona Putri Salimah</span><b>23/515672/TK/56711</b></div>
+<div class="m"><span>Zahira Syaza</span><b>23/518373/TK/57051</b></div>
+<p class="dsn"><b>Dosen Pengampu:</b> Ir. Ruli Andaru, S.T., M.Eng., Ph.D.</p>
+</div>
+</div>
+</section>
+
+<button id="introTab" type="button" aria-label="Buka tutorial" aria-expanded="false" aria-controls="introTut"><span class="q">?</span><span class="x">✕</span></button>
+
+<aside id="introTut" aria-label="Tutorial penggunaan peta">
+<div class="scroll">
+<h2>Cara memakai peta</h2>
+<p class="sub">Panduan singkat untuk pertama kali membuka WebGIS 3D Tile B3.</p>
+<ol class="steps">
+<li><div><h3>Tunggu peta termuat</h3>
+<p>Klik <b>Masuk ke peta</b>. Point cloud dan orthophoto diambil dari Cesium ion, jadi butuh beberapa detik. Kamera otomatis menuju area Tile B3. Kalau tersesat, klik <b>Zoom ke area →</b> di kartu Layer.</p></div></li>
+<li><div><h3>Gerakkan kamera</h3>
+<ul><li>Seret klik kiri: geser dan putar peta.</li><li>Scroll atau seret klik kanan: zoom.</li><li><kbd>Ctrl</kbd> + seret (atau tombol tengah mouse): miringkan sudut pandang 3D.</li></ul></div></li>
+<li><div><h3>Nyalakan dan matikan layer</h3>
+<p>Di kartu <b>Layer</b> (kiri atas), centang atau hilangkan centang untuk menampilkan:</p>
+<ul><li>Point Cloud dan Orthophoto: data UAV.</li><li>Land Cover: hasil segmentasi tutupan lahan.</li><li>Buffer Bangunan (10 m) dan Vegetasi di Buffer.</li><li>Bangunan: poligon bangunan.</li></ul></div></li>
+<li><div><h3>Baca legenda warna</h3>
+<p>Legenda Tutupan Lahan ada di kiri bawah:
+<span class="sw" style="background:#2E9E3E"></span>Vegetasi
+<span class="sw" style="background:#B5835A"></span>Tanah
+<span class="sw" style="background:#3A7BD5"></span>Air
+<span class="sw" style="background:#8A8A8A"></span>Perkerasan/Jalan
+<span class="sw" style="background:#D64545"></span>Bangunan.</p></div></li>
+<li><div><h3>Ganti basemap</h3>
+<p>Pilih peta dasar di kartu <b>Basemap</b>. Bawaannya Esri World Imagery. Opsi Google bersifat tidak resmi, dan pilih <i>Tanpa basemap</i> kalau ingin fokus ke data sendiri.</p></div></li>
+<li><div><h3>Klik poligon untuk melihat atribut</h3>
+<p>Klik poligon Land Cover, buffer, atau bangunan. Kartu atribut muncul berisi kelas, luas segmen, persentase bangunan, dan tabel atribut lengkap. Tutup dengan tombol ✕.</p></div></li>
+<li><div><h3>Ukur di peta</h3>
+<p>Gunakan toolbar <b>Ukur</b> di sebelah kartu Layer:</p>
+<ul><li><b>Jarak</b>: klik titik-titik, lalu klik kanan untuk selesai. Hasilnya jarak 3D dan horizontal.</li><li><b>Luas</b>: klik minimal 3 titik, lalu klik kanan. Hasilnya luas dan keliling.</li><li><b>Tinggi</b>: klik titik bawah, lalu titik atas (misalnya dasar dan atap bangunan di point cloud).</li><li><b>Hapus</b> membersihkan semua hasil ukur. <kbd>Esc</kbd> membatalkan ukuran yang sedang dibuat.</li></ul>
+<p style="margin-top:6px">Selama alat ukur aktif, klik poligon tidak menampilkan atribut. Klik tombol alatnya lagi untuk menonaktifkan.</p></div></li>
+<li><div><h3>Buka panel analisis</h3>
+<p>Tab hitam di tepi kanan peta membuka panel berisi ringkasan: total segmen dan luas, vegetasi dalam buffer 10 m, luas bangunan, grafik komposisi luas, serta sumber data yang dipakai.</p></div></li>
+</ol>
+<div class="note">Di layar kecil, legenda disembunyikan dan toolbar ukur pindah ke bawah. Untuk pengalaman terbaik, buka di laptop atau desktop. Klik kartu "Tugas Kelompok 10" di peta untuk kembali ke halaman ini.</div>
+</div>
+</aside>
+</div>
+<script>
+(function(){
+  var root=document.getElementById('introRoot'),tab=document.getElementById('introTab');
+  function setTut(o){root.classList.toggle('tut',o);tab.setAttribute('aria-expanded',String(o));tab.setAttribute('aria-label',o?'Tutup tutorial':'Buka tutorial')}
+  function showMap(){root.classList.add('hide');root.classList.remove('tut');if(typeof viewer!=='undefined')viewer.scene.requestRender()}
+  function showIntro(){root.classList.remove('hide')}
+  tab.addEventListener('click',function(){setTut(!root.classList.contains('tut'))});
+  addEventListener('keydown',function(e){if(e.key==='Escape')setTut(false)});
+  // "Masuk ke peta" = tautan #peta -> intro hilang, peta (index.html ini) langsung terbuka
+  function sync(){location.hash==='#peta'?showMap():showIntro()}
+  addEventListener('hashchange',sync);sync();
+  // klik kartu judul di peta untuk balik ke intro
+  document.addEventListener('DOMContentLoaded',function(){
+    var b=document.querySelector('.brand');
+    if(b){b.title='Kembali ke halaman awal';b.addEventListener('click',function(){history.replaceState(null,'',location.pathname+location.search);showIntro()})}
+  });
+})();
+</script>
